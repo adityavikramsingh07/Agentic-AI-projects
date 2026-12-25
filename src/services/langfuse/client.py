@@ -128,6 +128,53 @@ class LangfuseTracer:
         # The actual trace will be created by the handler
         yield (None, handler)
 
+    @contextmanager
+    def trace_rag_request(
+        self,
+        query: str,
+        user_id: Optional[str] = None,
+        session_id: Optional[str] = None,
+        metadata: Optional[Dict[str, Any]] = None,
+    ):
+        """
+        Context manager for one request to /ask or /stream. Yields the main span, or None if tracing is off.
+
+        A problem with Langfuse must never stop the answer, so it is only logged.
+        """
+        span = None
+        if self.client:
+            try:
+                span = self.client.start_span(name="rag_request", input={"query": query}, metadata=metadata)
+                span.update_trace(name="rag_request", user_id=user_id, session_id=session_id)
+            except Exception as e:
+                logger.error(f"Error creating request trace: {e}")
+        try:
+            yield span
+        finally:
+            if span:
+                span.end()
+
+    def create_span(
+        self,
+        trace,
+        name: str,
+        input_data: Optional[Any] = None,
+        metadata: Optional[Dict[str, Any]] = None,
+    ):
+        """
+        Create a span for one step below `trace`. Finish it with update_span().
+
+        Returns:
+            Span object, or None if tracing is off
+        """
+        if not self.client or not trace:
+            return None
+        try:
+            return trace.start_span(name=name, input=input_data, metadata=metadata)
+        except Exception as e:
+            logger.error(f"Error creating span {name}: {e}")
+            return None
+
     def get_trace_id(self, trace=None) -> Optional[str]:
         """
         Get the current trace ID from Langfuse context.
@@ -176,7 +223,7 @@ class LangfuseTracer:
             return False
 
         try:
-            self.client.score(
+            self.client.create_score(
                 trace_id=trace_id,
                 name=name,
                 value=score,
@@ -243,7 +290,7 @@ class LangfuseTracer:
             return
 
         try:
-            generation = self.client.generation(
+            generation = self.client.start_generation(
                 name=name,
                 model=model,
                 input=input_data,
@@ -289,7 +336,7 @@ class LangfuseTracer:
             return
 
         try:
-            span = self.client.span(
+            span = self.client.start_span(
                 name=name,
                 input=input_data,
                 metadata=metadata or {},

@@ -24,7 +24,7 @@ logs: ## Show service logs
 # Health checks
 health: ## Check all services health
 	@echo "Checking service health..."
-	@curl -s http://localhost:8000/health | jq . || echo "API not responding"
+	@curl -s http://localhost:8000/api/v1/health | jq . || echo "API not responding"
 	@curl -s http://localhost:9200/_cluster/health | jq . || echo "OpenSearch not responding"
 	@curl -s http://localhost:8080/api/v2/monitor/health || echo "Airflow not responding"
 	@curl -s http://localhost:11434/api/version | jq . || echo "Ollama not responding"
@@ -47,6 +47,5 @@ test-cov: ## Run tests with coverage
 	uv run pytest --cov=src --cov-report=html
 
 # Cleanup
-clean: ## Clean up everything
+clean: ## Remove the containers and data of this project
 	docker compose down -v
-	docker system prune -f

@@ -86,6 +86,10 @@ class OpenSearchClient:
             return False
 
         except Exception as e:
+            # Two workers can start at the same time. The second one finds the index already there.
+            if "resource_already_exists_exception" in str(e):
+                logger.info(f"Hybrid index was created by another worker: {self.index_name}")
+                return False
             logger.error(f"Error creating hybrid index: {e}")
             raise
 

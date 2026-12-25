@@ -1,9 +1,12 @@
+import os
+
 import pytest
 from src.config import get_settings
 from src.services.arxiv.factory import make_arxiv_client
 from src.services.opensearch.factory import make_opensearch_client
 
 
+@pytest.mark.skipif("LIVE_TESTS" not in os.environ, reason="needs the internet")
 async def test_arxiv_client_basic():
     client = make_arxiv_client()
 

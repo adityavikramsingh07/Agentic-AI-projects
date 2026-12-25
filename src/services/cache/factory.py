@@ -37,13 +37,16 @@ def make_redis_client(settings: Settings) -> redis.Redis:
         raise
 
 
-def make_cache_client(settings: Settings) -> CacheClient:
-    """Create exact match cache client."""
+def make_cache_client(settings: Settings) -> CacheClient | None:
+    """Create exact match cache client.
+
+    The cache only saves time. Without Redis the API still answers, so this returns None
+    instead of stopping the whole API.
+    """
     try:
         redis_client = make_redis_client(settings)
-        cache_client = CacheClient(redis_client, settings.redis)
-        logger.info("Exact match cache client created successfully")
-        return cache_client
-    except Exception as e:
-        logger.error(f"Failed to create cache client: {e}")
-        raise
+    except redis.RedisError as e:
+        logger.warning(f"Redis is not available, answers are not cached: {e}")
+        return None
+    logger.info("Exact match cache client created successfully")
+    return CacheClient(redis_client, settings.redis)
